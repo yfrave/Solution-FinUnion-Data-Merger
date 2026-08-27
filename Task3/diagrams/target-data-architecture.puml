@@ -1,0 +1,126 @@
+@startuml
+title Целевая архитектура данных FinUnion через 12 месяцев
+
+top to bottom direction
+hide stereotype
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 65
+skinparam defaultTextAlignment center
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 11
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #94A3B8
+  FontColor #0F172A
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam database {
+  BackgroundColor #ECFDF5
+  BorderColor #059669
+  FontColor #064E3B
+}
+skinparam queue {
+  BackgroundColor #EFF6FF
+  BorderColor #2563EB
+  FontColor #1E3A8A
+}
+skinparam rectangle {
+  BackgroundColor #FFF7ED
+  BorderColor #EA580C
+  FontColor #7C2D12
+}
+
+package "Операционный контур" as Operational {
+  component "FU CRM" as CRM
+  component "FU Core Banking" as Core
+  component "FU Card Processing" as Cards
+  component "FU Loan System" as Loans
+  database "MDM Customer Hub\nи Reference Data" as MDM
+
+  CRM -[hidden]right-> Core
+  Core -[hidden]right-> Cards
+  Cards -[hidden]right-> Loans
+  Loans -[hidden]right-> MDM
+}
+
+package "Интеграционный контур" as Integration {
+  component "API Gateway\nи Integration Services" as API
+  component "CDC Connectors" as CDC
+  queue "Apache Kafka" as Kafka
+  component "Schema Registry" as Registry
+
+  API -[hidden]right-> CDC
+  CDC -[hidden]right-> Kafka
+  Kafka -[hidden]right-> Registry
+}
+
+package "Аналитический контур" as Analytics {
+  package "Data Lakehouse" as Lakehouse {
+    database "S3-совместимое\nобъектное хранилище" as ObjectStore
+    database "Apache Iceberg\nBronze / Silver / Gold" as Iceberg
+    component "Iceberg Catalog" as IcebergCatalog
+    component "Trino" as Trino
+    component "Apache Spark" as Spark
+
+    ObjectStore -[hidden]right-> Iceberg
+    Iceberg -[hidden]right-> IcebergCatalog
+    IcebergCatalog -[hidden]right-> Trino
+    Trino -[hidden]right-> Spark
+  }
+
+  component "Apache Airflow" as Airflow
+  database "PostgreSQL DWH\nStaging / Core / Marts" as DWH
+  component "BI и\nсемантический слой" as BI
+  rectangle "Регулятор" as Regulator
+
+  Airflow -[hidden]right-> DWH
+  DWH -[hidden]right-> BI
+  BI -[hidden]right-> Regulator
+}
+
+package "Управление и контроль" as Governance {
+  database "DataHub\nКаталог и lineage" as DataHub
+  component "Data Quality" as DQ
+  component "Мониторинг\nи аудит" as Monitoring
+
+  DataHub -[hidden]right-> DQ
+  DQ -[hidden]right-> Monitoring
+}
+
+Operational --> Integration : REST / события / CDC\nКлиент, счёт, карта, кредит, платёж
+Integration --> Lakehouse : Kafka и batch\nLoad Bronze
+Registry ..> Kafka : Схемы
+
+ObjectStore --> Iceberg : Parquet-файлы
+IcebergCatalog --> Iceberg : Снимки
+Spark --> Iceberg : Write
+Trino --> Iceberg : SQL Read
+
+Lakehouse --> DWH : Silver / Gold\nETL / ELT
+DWH --> BI : Сертифицированные витрины\nAggregate / Read
+DWH --> Regulator : Регуляторный набор\nValidate / Export
+Trino --> BI : Разрешённый Gold\nRead
+
+Airflow ..> Lakehouse : Batch и пересчёт
+Airflow ..> DWH : Загрузка и витрины
+Integration ..> DataHub : Контракты и потоки
+Analytics ..> DataHub : Схемы и lineage
+DQ ..> Analytics : Пороги и сверки
+Monitoring ..> Integration : Lag / DLQ / TPS
+Monitoring ..> Airflow : SLA и ошибки DAG
+
+legend bottom
+  Сплошная стрелка - поток бизнес-данных
+  Пунктирная стрелка - управление, метаданные или контроль
+  PostgreSQL DWH - источник сертифицированной отчётности
+  Lakehouse - история, события, архивы и тяжёлая аналитика
+endlegend
+
+@enduml

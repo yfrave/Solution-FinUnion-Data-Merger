@@ -1,0 +1,158 @@
+@startuml
+title Схема "Звезда" для карточных операций
+
+top to bottom direction
+hide methods
+hide stereotypes
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 75
+skinparam defaultTextAlignment left
+skinparam ArrowColor #475569
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #64748B
+  FontColor #0F172A
+}
+
+entity "dim_customer" as Customer {
+  * customer_key : bigint
+  --
+  unified_customer_id : uuid
+  customer_type : string
+  segment : string
+  valid_from : timestamp
+  valid_to : timestamp
+}
+
+entity "dim_card" as Card {
+  * card_key : bigint
+  --
+  card_token : string
+  card_type : string
+  payment_system : string
+  valid_from : timestamp
+  valid_to : timestamp
+}
+
+entity "dim_account" as Account {
+  * account_key : bigint
+  --
+  account_id : uuid
+  account_type : string
+  currency_code : string
+  status : string
+}
+
+entity "dim_product" as Product {
+  * product_key : bigint
+  --
+  product_code : string
+  product_name : string
+  category : string
+  tariff_group : string
+}
+
+entity "dim_date" as DateDim {
+  * date_key : int
+  --
+  calendar_date : date
+  month : int
+  quarter : int
+  year : int
+}
+
+entity "fact_card_transaction" as Fact {
+  * card_transaction_key : bigint
+  --
+  source_system_code : string
+  source_transaction_id : string
+  event_version : int
+  customer_key : bigint
+  card_key : bigint
+  account_key : bigint
+  product_key : bigint
+  operation_date_key : int
+  booking_date_key : int
+  time_key : int
+  channel_key : bigint
+  merchant_key : bigint
+  currency_key : bigint
+  operation_type_key : bigint
+  branch_key : bigint
+  transaction_amount : decimal
+  amount_rub : decimal
+  commission_amount : decimal
+  transaction_count : int
+  is_reversal : boolean
+}
+
+entity "dim_channel" as Channel {
+  * channel_key : bigint
+  --
+  channel_code : string
+  channel_name : string
+  channel_group : string
+}
+
+entity "dim_merchant" as Merchant {
+  * merchant_key : bigint
+  --
+  merchant_token : string
+  mcc_code : string
+  country_code : string
+}
+
+entity "dim_currency" as Currency {
+  * currency_key : bigint
+  --
+  currency_code : string
+  currency_name : string
+}
+
+entity "dim_operation_type" as OperationType {
+  * operation_type_key : bigint
+  --
+  operation_code : string
+  operation_name : string
+  operation_group : string
+}
+
+entity "dim_branch" as Branch {
+  * branch_key : bigint
+  --
+  branch_code : string
+  branch_name : string
+  region : string
+}
+
+Customer -[hidden]right-> Card
+Card -[hidden]right-> Account
+Account -[hidden]right-> Product
+Product -[hidden]right-> DateDim
+DateDim -[hidden]down-> Fact
+
+Fact -[hidden]down-> Channel
+Channel -[hidden]right-> Merchant
+Merchant -[hidden]right-> Currency
+Currency -[hidden]right-> OperationType
+OperationType -[hidden]right-> Branch
+
+Customer ||--o{ Fact
+Card ||--o{ Fact
+Account ||--o{ Fact
+Product ||--o{ Fact
+DateDim ||--o{ Fact
+Channel ||--o{ Fact
+Merchant ||--o{ Fact
+Currency ||--o{ Fact
+OperationType ||--o{ Fact
+Branch ||--o{ Fact
+
+note bottom of Fact
+  Одна строка - одна проведённая карточная операция.
+  Авторизации и дневные агрегаты хранятся отдельно.
+end note
+
+@enduml
