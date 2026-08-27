@@ -1,0 +1,39 @@
+@startuml
+title Cutover клиентских данных пилотного региона
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam sequenceArrowColor #355C7D
+skinparam sequenceLifeLineBorderColor #6C7A89
+
+actor "Cutover Manager" as CM
+database "RB CRM" as RB
+participant "Integration Layer" as INT
+database "Staging" as STG
+database "MDM" as MDM
+database "FU CRM" as FU
+collections "Мониторинг" as MON
+
+CM -> RB : Проверить backup и freeze
+CM -> INT : Зафиксировать маршруты и очередь
+RB -> STG : Финальная дельта и манифест
+STG -> STG : Схема, хеши, дубли
+STG -> MDM : Сопоставить RB ID и единый ID
+MDM -> FU : Загрузить профиль идемпотентно
+FU --> CM : Итоги загрузки
+MDM --> CM : Итоги сопоставления
+CM -> CM : Техническая и бизнес-сверка
+
+alt Решение No Go
+  CM -> INT : Вернуть маршрут на RB CRM
+  INT -> RB : Переиграть очередь после T0
+  CM -> MDM : Пометить новую версию неактивной
+else Решение Go
+  CM -> INT : Переключить пилот на FU CRM
+  INT -> FU : Применить очередь по request ID
+  CM -> RB : Перевести пилот в read-only
+  FU -> MON : Метрики API и ошибок
+  MDM -> MON : Конфликты и записи без ID
+  INT -> MON : Lag, DLQ и задержка
+end
+@enduml

@@ -1,0 +1,128 @@
+@startuml
+title Промежуточные потоки данных через 3 месяца
+
+top to bottom direction
+hide stereotype
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 65
+skinparam defaultTextAlignment center
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 11
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #94A3B8
+  FontColor #0F172A
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam database {
+  BackgroundColor #ECFDF5
+  BorderColor #059669
+  FontColor #064E3B
+}
+skinparam rectangle {
+  BackgroundColor #FFF7ED
+  BorderColor #EA580C
+  FontColor #7C2D12
+}
+
+package "Операционные системы" as Sources {
+  package "FinUnion" as FU {
+    component "FU CRM" as FU_CRM
+    component "FU Core Banking" as FU_Core
+    component "FU Card Processing" as FU_Cards
+    component "FU Loan System" as FU_Loans
+
+    FU_CRM -[hidden]right-> FU_Core
+    FU_Core -[hidden]right-> FU_Cards
+    FU_Cards -[hidden]right-> FU_Loans
+  }
+
+  package "RetailBank" as RB {
+    component "RB CRM" as RB_CRM
+    component "RB Core Banking" as RB_Core
+    component "RB Card Processing" as RB_Cards
+    component "RB Loan System" as RB_Loans
+
+    RB_CRM -[hidden]right-> RB_Core
+    RB_Core -[hidden]right-> RB_Cards
+    RB_Cards -[hidden]right-> RB_Loans
+  }
+
+  FU -[hidden]right-> RB
+}
+
+package "Integration Layer" as Integration {
+  component "Синхронизация\nклиента" as ClientSync
+  component "Адаптер FU\nCDC / Batch" as FUAdapter
+  component "Адаптер RB\nCDC / Batch" as RBAdapter
+  component "Проверка контрактов\nи маршрутизация" as ContractControl
+
+  ClientSync -[hidden]right-> FUAdapter
+  FUAdapter -[hidden]right-> RBAdapter
+  RBAdapter -[hidden]right-> ContractControl
+}
+
+package "Общие данные и аналитика" as DataPlatform {
+  database "MDM Customer Hub\nи Reference Data" as MDM
+  database "Единый DWH" as DWH
+  database "DataHub\nКаталог и lineage" as DataHub
+
+  MDM -[hidden]right-> DWH
+  DWH -[hidden]right-> DataHub
+}
+
+package "Потребители" as Consumers {
+  component "Единый BI" as BI
+  rectangle "Регулятор" as Regulator
+
+  BI -[hidden]right-> Regulator
+}
+
+Sources -[hidden]down-> Integration
+Integration -[hidden]down-> DataPlatform
+DataPlatform -[hidden]down-> Consumers
+
+FU_CRM <--> ClientSync : Клиент FU\nCRUD
+RB_CRM <--> ClientSync : Клиент RB\nCRUD
+ClientSync <--> MDM : Кандидат и золотой профиль\nValidate / Enrich / Read / Update
+
+FU_Core -down-> FUAdapter : Счёт, договор, платёж\nCreate / Update
+FU_Cards -down-> FUAdapter : Карта, операция\nCreate / Update
+FU_Loans -down-> FUAdapter : Кредит, график\nCreate / Update
+RB_Core -down-> RBAdapter : Счёт, договор, платёж\nCreate / Update
+RB_Cards -down-> RBAdapter : Карта, операция\nCreate / Update
+RB_Loans -down-> RBAdapter : Кредит, график\nCreate / Update
+
+FUAdapter --> ContractControl : CDC / Batch
+RBAdapter --> ContractControl : CDC / Batch
+ContractControl --> DWH : Enrich / Load\nValidate
+MDM --> DWH : Клиент, справочники\nRead / Enrich
+
+DWH --> BI : Витрины\nAggregate / Read
+DWH --> Regulator : Регуляторный набор\nAggregate / Validate
+
+ContractControl ..> DataHub : Схемы и контракты\nCreate / Update
+MDM ..> DataHub : Владельцы и DQ\nCreate / Update
+DWH ..> DataHub : Lineage витрин\nAggregate / Update
+
+note bottom of ClientSync
+  CRUD = Create / Read / Update / Delete*.
+  Delete* - управляемый запрос на блокировку,
+  отзыв, обезличивание или разрешённое удаление.
+  Финансовые записи физически не удаляются.
+end note
+
+legend bottom
+  Сплошная стрелка - поток бизнес-данных
+  Пунктирная стрелка - метаданные, качество и lineage
+  MDM не проводит финансовые операции
+endlegend
+
+@enduml

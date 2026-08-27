@@ -1,0 +1,27 @@
+@startuml
+title Дорожная карта миграции на 12 месяцев
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam ArrowColor #355C7D
+
+rectangle "0-3 месяца\nDiscovery и владельцы\nMDM и единые ID\nPostgreSQL DWH и Airflow\nПервые витрины" as P1 #DCEEFF
+rectangle "3-6 месяцев\nКлиентские волны\nПеревод BI\nKafka и CDC пилот\nDataHub и lineage" as P2 #E4F5E9
+rectangle "6-9 месяцев\nCore и Cards\nS3, Iceberg, Trino\nАрхивы и события\nНагрузочный тест" as P3 #FFF0CC
+rectangle "9-12 месяцев\nLoans и остаточные волны\nПять data-продуктов\nСтабилизация\nВывод RB legacy" as P4 #F8E1EC
+
+P1 -right-> P2 : критерии выхода
+P2 -right-> P3 : Go по волнам
+P3 -right-> P4 : готовность платформы
+
+note bottom of P1
+  Первый результат:
+  Customer 360 и базовая отчётность
+end note
+
+note bottom of P4
+  Финал:
+  RB только архив или отключён
+end note
+@enduml

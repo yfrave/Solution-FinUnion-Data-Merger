@@ -1,0 +1,226 @@
+@startuml
+title Логическая модель ключевых данных FinUnion
+
+top to bottom direction
+
+hide methods
+hide stereotypes
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 90
+skinparam defaultTextAlignment left
+skinparam BackgroundColor #FFFFFF
+skinparam ArrowColor #64748B
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 11
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+  AttributeFontColor #334155
+  FontSize 13
+  AttributeFontSize 11
+  RoundCorner 8
+}
+
+entity "Клиент" as Client #EAF2FF {
+  * client_id : UUID
+  --
+  fu_client_id : String
+  rb_client_id : String
+  client_type : Enum
+  name : String
+  tax_id : String
+  identification_status : Enum
+}
+
+entity "Участие в договоре" as ContractParticipation #EAF2FF {
+  * participation_id : UUID
+  --
+  * client_id : UUID
+  * contract_id : UUID
+  role : Enum
+  valid_from : Date
+  valid_to : Date?
+}
+
+entity "Договор" as Contract #EAF2FF {
+  * contract_id : UUID
+  --
+  contract_number : String
+  product_id : UUID
+  tariff_id : UUID
+  status : Enum
+  signed_at : DateTime
+}
+
+entity "Продукт" as Product #FFF7E6 {
+  * product_id : UUID
+  --
+  code : String
+  name : String
+  category : Enum
+  status : Enum
+}
+
+entity "Тариф" as Tariff #FFF7E6 {
+  * tariff_id : UUID
+  --
+  product_id : UUID
+  version : String
+  valid_from : Date
+  valid_to : Date?
+}
+
+entity "Счёт" as Account #EAF8EF {
+  * account_id : UUID
+  --
+  contract_id : UUID
+  account_number : String
+  currency : String
+  status : Enum
+}
+
+entity "Карта" as Card #EAF8EF {
+  * card_id : UUID
+  --
+  account_id : UUID
+  masked_number : String
+  status : Enum
+  expires_at : YearMonth
+}
+
+entity "Кредит" as Loan #EAF8EF {
+  * loan_id : UUID
+  --
+  contract_id : UUID
+  principal_amount : Decimal
+  interest_rate : Decimal
+  outstanding_amount : Decimal
+  status : Enum
+}
+
+entity "Платёж" as Payment #EAF8EF {
+  * payment_id : UUID
+  --
+  account_id : UUID
+  idempotency_key : String
+  amount : Decimal
+  currency : String
+  status : Enum
+}
+
+entity "Финансовая операция" as FinancialTransaction #EAF8EF {
+  * transaction_id : UUID
+  --
+  account_id : UUID
+  payment_id : UUID?
+  card_id : UUID?
+  amount : Decimal
+  currency : String
+  booked_at : DateTime
+}
+
+entity "Согласие" as Consent #EAF2FF {
+  * consent_id : UUID
+  --
+  client_id : UUID
+  purpose : String
+  status : Enum
+  granted_at : DateTime
+  revoked_at : DateTime?
+}
+
+entity "Обращение клиента" as Interaction #F4EEFF {
+  * interaction_id : UUID
+  --
+  client_id : UUID?
+  branch_id : UUID
+  channel : Enum
+  status : Enum
+  created_at : DateTime
+}
+
+entity "Документ" as Document #F4EEFF {
+  * document_id : UUID
+  --
+  client_id : UUID?
+  contract_id : UUID?
+  document_type : Enum
+  version : Integer
+  object_uri : String
+  checksum : String
+}
+
+entity "Подразделение" as Branch #FFF7E6 {
+  * branch_id : UUID
+  --
+  parent_id : UUID?
+  code : String
+  name : String
+  region : String
+  status : Enum
+}
+
+' Верхний уровень: справочники
+Tariff -[hidden]right- Branch
+
+' Основной уровень: договор и клиент
+Loan -[hidden]right- Contract
+Contract -[hidden]right- ContractParticipation
+ContractParticipation -[hidden]right- Client
+Client -[hidden]right- Interaction
+
+' Нижний уровень: зависимые данные
+Account -[hidden]right- Document
+Document -[hidden]right- Consent
+
+' Финансовые события
+Card -[hidden]right- FinancialTransaction
+FinancialTransaction -[hidden]right- Payment
+
+' Вертикальные опоры компоновки
+Product -[hidden]down- Contract
+Tariff -[hidden]down- ContractParticipation
+Branch -[hidden]down- Interaction
+Contract -[hidden]down- Account
+ContractParticipation -[hidden]down- Document
+Client -[hidden]down- Consent
+Account -[hidden]down- FinancialTransaction
+
+' Бизнес-связи
+Product ||-right-o{ Tariff : тарифы
+Product ||-down-o{ Contract : продукт
+Tariff ||-down-o{ Contract : условия
+Contract ||-left-o| Loan
+Contract ||-right-|{ ContractParticipation
+Client ||-left-o{ ContractParticipation : роль
+Contract ||-down-o{ Account
+Contract |o-down-o{ Document
+Client |o-down-o{ Document
+Client ||-down-o{ Consent
+Client |o-right-o{ Interaction
+Branch ||-down-o{ Interaction : обрабатывает
+Account ||-down-o{ Card
+Account ||-down-o{ Payment
+Account ||-down-o{ FinancialTransaction
+Card |o-right-o{ FinancialTransaction : инициатор
+Payment |o-left-o{ FinancialTransaction : исполнение
+
+legend bottom left
+  |= Цвет |= Группа данных |
+  |<#FFF7E6>   | Справочные |
+  |<#EAF2FF>   | Клиент и договор |
+  |<#EAF8EF>   | Финансовые |
+  |<#F4EEFF>   | Сервисные и документы |
+
+  **Кардинальность**
+  || — ровно один
+  |o / o| — ноль или один
+  }| / |{ — один или несколько
+  }o / o{ — ноль или несколько
+endlegend
+
+@enduml
